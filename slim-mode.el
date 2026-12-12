@@ -434,16 +434,16 @@ The region's end is tracked with a marker and the lines are visited
 one by one, so the loop neither drifts past the end of the region when
 the buffer length changes nor re-matches the same line when the new
 indentation is column 0."
-  (let ((ci (current-indentation))
-        (bound (copy-marker (mark)))
-        (new-indent nil))
-    (setq new-indent (make-string (max 0 (+ ci n)) ?\s))
+  (let* ((ci (current-indentation))
+         (bound (copy-marker (mark)))
+         (old-indent (make-string ci ?\s))
+         (new-indent (make-string (max 0 (+ ci n)) ?\s)))
     (unwind-protect
         (save-excursion
           (beginning-of-line)
           (while (< (point) bound)
             (when (and (not (looking-at "[ \t]*$"))
-                       (looking-at (concat (make-string ci ?\s))))
+                       (looking-at old-indent))
               (replace-match new-indent))
             (forward-line 1)))
       (set-marker bound nil))))
