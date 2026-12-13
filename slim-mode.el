@@ -232,7 +232,7 @@ text nested beneath them.")
       (newline)
       (indent-to indent)
       (beginning-of-line)
-      (slim-mark-sexp)
+      (slim-mark-sexp-but-not-next-line)
       (slim-reindent-region-by slim-indent-offset))))
 
 (defun slim-uncomment-block ()
@@ -286,7 +286,13 @@ lines nested beneath it."
               while (and (not (eobp))
                          (not (bobp))
                          (> (current-indentation) indent)))
-        (back-to-indentation)
+        ;; When moving forward and the last line of the buffer has no
+        ;; trailing newline, `forward-line' leaves point at the end of
+        ;; that line.  Calling `back-to-indentation' there would move
+        ;; point back to the start of the line, leaving the last line
+        ;; outside the block.
+        (unless (and (> arg 0) (eobp) (not (bolp)))
+          (back-to-indentation))
         (setq arg (+ arg (if (> arg 0) -1 1)))))))
 
 (defun slim-backward-sexp (&optional arg)
@@ -422,12 +428,25 @@ back-dent the line by `slim-indent-offset' spaces.  On reaching column
 (defun slim-reindent-region-by (n)
   "Add N spaces to the beginning of each line in the region.
 If N is negative, will remove the spaces instead.  Assumes all
-lines in the region have indentation >= that of the first line."
-  (let ((ci (current-indentation))
-        (bound (mark)))
-    (save-excursion
-      (while (re-search-forward (concat "^" (make-string ci ? )) bound t)
-        (replace-match (make-string (max 0 (+ ci n)) ? ) bound nil)))))
+lines in the region have indentation >= that of the first line.
+
+The region's end is tracked with a marker and the lines are visited
+one by one, so the loop neither drifts past the end of the region when
+the buffer length changes nor re-matches the same line when the new
+indentation is column 0."
+  (let* ((ci (current-indentation))
+         (bound (copy-marker (mark)))
+         (old-indent (make-string ci ?\s))
+         (new-indent (make-string (max 0 (+ ci n)) ?\s)))
+    (unwind-protect
+        (save-excursion
+          (beginning-of-line)
+          (while (< (point) bound)
+            (when (and (not (looking-at "[ \t]*$"))
+                       (looking-at old-indent))
+              (replace-match new-indent))
+            (forward-line 1)))
+      (set-marker bound nil))))
 
 (defun slim-electric-backspace (arg)
   "Delete characters or back-dent the current line.
