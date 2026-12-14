@@ -107,7 +107,7 @@ text nested beneath them.")
 (defconst slim-font-lock-keywords
   `(;; comment block
     (,(slim-nested-re "/.*")
-     0 font-lock-comment-face)
+     0 font-lock-comment-face t)
     ;; embedded block
     (,(slim-nested-re "\\([a-z0-9_]+:\\)")
      0 font-lock-preprocessor-face)
